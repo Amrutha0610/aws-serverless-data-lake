@@ -10,7 +10,13 @@ cd "$(dirname "$0")/.."
 
 export SIMULATOR_URL=${SIMULATOR_URL:-http://localhost:5000}
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+    # Files made in the container belong to root, so they are deleted there too.
+    docker run --rm -v "$work:/work" --entrypoint find hashicorp/terraform:1.17.3 \
+        /work -mindepth 1 -delete
+    rm -rf "$work"
+}
+trap cleanup EXIT
 cp -r terraform src glue sql "$work/"
 
 terraform() {
