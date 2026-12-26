@@ -1,0 +1,25 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Terraform: state can contain secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+plan.out
+/dist/
+
+# Generated data
+/data/
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+/build/
+.pytest_cache/
+.ruff_cache/
+spark-warehouse/

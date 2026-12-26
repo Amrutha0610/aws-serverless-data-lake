@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parcel-lake"
+version = "0.1.0"
+description = "Serverless data lake on S3, Glue, Athena and Redshift, with a local simulation"
+requires-python = ">=3.12"
+# Glue and Lambda already provide pyspark and boto3, so the deployed package needs nothing else.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+parcel_lake = ["*.sql"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "local"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM"]

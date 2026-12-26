@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && pip install --no-deps -e .
+      - run: ruff check . && ruff format --check .
+      - run: pytest tests/test_unit.py
+
+  pipeline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && pip install --no-deps -e .
+      - run: bash scripts/init_env.sh
+      - run: docker compose up -d --wait
+      - name: Pipeline tests
+        run: |
+          set -a; . ./.env; set +a
+          pytest tests/test_pipeline.py
+      - name: Full simulation, then Athena queries on Trino
+        run: |
+          set -a; . ./.env; set +a
+          python local/simulate.py run
+          python local/simulate.py verify
+          TRINO_TESTS=1 pytest tests/test_queries.py
+
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install boto3
+      - run: bash scripts/init_env.sh
+      - run: docker compose up -d --wait moto
+      - run: bash scripts/check_terraform.sh
+
+  # The jobs on AWS's own Glue 6.0 image. It is large, so it runs only when started by hand.
+  glue-image:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && pip install --no-deps -e .
+      - name: Make room for the image
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - run: docker pull -q public.ecr.aws/glue/aws-glue-libs:6.0
+      - run: bash scripts/init_env.sh
+      - run: docker compose up -d --wait moto warehouse
+      - name: Full simulation in the Glue image
+        run: |
+          set -a; . ./.env; set +a
+          python local/simulate.py run --glue-image
+          python local/simulate.py verify

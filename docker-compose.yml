@@ -1,0 +1,37 @@
+name: parcel-lake
+
+services:
+  # Simulates the S3 and Glue Data Catalog APIs in memory: restarting it empties the lake.
+  moto:
+    image: motoserver/moto:5.2.7
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  # Stands in for Athena, whose engine is based on Trino.
+  trino:
+    image: trinodb/trino:484
+    mem_limit: 1536m
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./local/trino/jvm.config:/etc/trino/jvm.config:ro
+      - ./local/trino/config.properties:/etc/trino/config.properties:ro
+      - ./local/trino/lake.properties:/etc/trino/catalog/lake.properties:ro
+    depends_on:
+      - moto
+
+  # Stands in for Redshift. It runs the same transaction, except for COPY.
+  warehouse:
+    image: postgres:17.12
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:${WAREHOUSE_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: lake
+      POSTGRES_DB: warehouse
+      POSTGRES_PASSWORD: ${WAREHOUSE_PASSWORD:?Run scripts/init_env.sh first}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lake", "-d", "warehouse"]
+      interval: 3s
+      retries: 20

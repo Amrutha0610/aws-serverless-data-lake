@@ -1,0 +1,11 @@
+# For the local simulation and tests (Python 3.12). Nothing here is deployed: Glue and Lambda
+# provide pyspark and boto3 themselves.
+boto3==1.45.8
+psycopg[binary]==3.3.11
+pyarrow==27.0.0
+pyspark==4.1.1
+pytest==8.4.2
+PyYAML==6.0.5
+ruff==0.17.8
+sqlglot==30.41.0
+trino==0.341.0
